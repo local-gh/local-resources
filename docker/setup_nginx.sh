@@ -25,9 +25,9 @@ append_nginx_block_if_replicas() {
 
 if [[ "${STACK_ARRAY[@]}" =~ "core" ]]; then
     : > ./volumes/nginx/conf.d/http/core.conf
-    append_nginx_block_if_replicas "${CORE_STUDIO_REPLICAS:-0}" ./volumes/nginx/conf.d/http/core-studio.conf.template ./volumes/nginx/conf.d/http/core.conf
+    # Only browser-facing routes belong on the public ingress. Supabase Studio
+    # and Logflare are admin/console UIs; access them with kubectl port-forward.
     append_nginx_block_if_replicas "${CORE_KONG_REPLICAS:-0}" ./volumes/nginx/conf.d/http/core-kong.conf.template ./volumes/nginx/conf.d/http/core.conf
-    append_nginx_block_if_replicas "${CORE_ANALYTICS_REPLICAS:-0}" ./volumes/nginx/conf.d/http/core-logflare.conf.template ./volumes/nginx/conf.d/http/core.conf
 
     if [[ -s ./volumes/nginx/conf.d/http/core.conf ]]; then
         export NGINX_CORE_HTTP_CONFIG="include /etc/nginx/conf.d/http/core.conf;"
@@ -35,46 +35,20 @@ if [[ "${STACK_ARRAY[@]}" =~ "core" ]]; then
         export NGINX_CORE_HTTP_CONFIG=""
         echo "No core HTTP nginx hosts enabled"
     fi
-
-    : > ./volumes/nginx/conf.d/stream/core.conf
-    append_nginx_block_if_replicas "${CORE_DB_REPLICAS:-0}" ./volumes/nginx/conf.d/stream/core-db.conf.template ./volumes/nginx/conf.d/stream/core.conf
-
-    if [[ -s ./volumes/nginx/conf.d/stream/core.conf ]]; then
-        export NGINX_CORE_STREAM_CONFIG="include /etc/nginx/conf.d/stream/core.conf;"
-    else
-        export NGINX_CORE_STREAM_CONFIG=""
-        echo "No core stream nginx hosts enabled"
-    fi
 else
     echo "Skipping nginx core config"
     export NGINX_CORE_HTTP_CONFIG=""
-    export NGINX_CORE_STREAM_CONFIG=""
 fi
 
 if [[ "${STACK_ARRAY[@]}" =~ "ecommerce" ]]; then
+    # The local stack consumes Medusa over cluster DNS. Its admin/API URL is
+    # intentionally not published on the shared ingress.
     : > ./volumes/nginx/conf.d/http/ecommerce.conf
-    append_nginx_block_if_replicas "${ECOMMERCE_MEDUSA_SERVER_REPLICAS:-0}" ./volumes/nginx/conf.d/http/ecommerce-medusa.conf.template ./volumes/nginx/conf.d/http/ecommerce.conf
-
-    if [[ -s ./volumes/nginx/conf.d/http/ecommerce.conf ]]; then
-        export NGINX_ECOMMERCE_HTTP_CONFIG="include /etc/nginx/conf.d/http/ecommerce.conf;"
-    else
-        export NGINX_ECOMMERCE_HTTP_CONFIG=""
-        echo "No ecommerce HTTP nginx hosts enabled"
-    fi
-
-    : > ./volumes/nginx/conf.d/stream/ecommerce.conf
-    append_nginx_block_if_replicas "${ECOMMERCE_MEDUSA_SERVER_REPLICAS:-0}" ./volumes/nginx/conf.d/stream/ecommerce-medusa.conf.template ./volumes/nginx/conf.d/stream/ecommerce.conf
-
-    if [[ -s ./volumes/nginx/conf.d/stream/ecommerce.conf ]]; then
-        export NGINX_ECOMMERCE_STREAM_CONFIG="include /etc/nginx/conf.d/stream/ecommerce.conf;"
-    else
-        export NGINX_ECOMMERCE_STREAM_CONFIG=""
-        echo "No ecommerce stream nginx hosts enabled"
-    fi
+    echo "Medusa ingress disabled; use kubectl port-forward for admin access"
+    export NGINX_ECOMMERCE_HTTP_CONFIG=""
 else
     echo "Skipping nginx ecommerce config"
     export NGINX_ECOMMERCE_HTTP_CONFIG=""
-    export NGINX_ECOMMERCE_STREAM_CONFIG=""
 fi
 
 if [[ "${STACK_ARRAY[@]}" =~ "ai" ]]; then
@@ -101,11 +75,13 @@ fi
 
 if [[ "${STACK_ARRAY[@]}" =~ "s3" ]]; then
     if [[ "${S3_MINIO_REPLICAS:-0}" -gt 0 ]]; then
-        if [[ -z "${NGINX_MINIO_HOST_URL:-}" || -z "${NGINX_MINIO_CONSOLE_HOST_URL:-}" ]]; then
-            echo "Error: NGINX_MINIO_HOST_URL and NGINX_MINIO_CONSOLE_HOST_URL are required when s3/minio is enabled"
+        if [[ -z "${NGINX_MINIO_HOST_URL:-}" ]]; then
+            echo "Error: NGINX_MINIO_HOST_URL is required when s3/minio is enabled"
             exit 1
         fi
     fi
+    # Publish the S3 endpoint only. The MinIO console is an admin UI and is
+    # reached through kubectl port-forward.
     : > ./volumes/nginx/conf.d/http/s3.conf
     append_nginx_block_if_replicas "${S3_MINIO_REPLICAS:-0}" ./volumes/nginx/conf.d/http/s3-minio.conf.template ./volumes/nginx/conf.d/http/s3.conf
 

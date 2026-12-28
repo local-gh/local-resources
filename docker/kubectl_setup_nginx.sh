@@ -15,13 +15,10 @@ kubectl_apply_nginx_config() {
     fi
 
     local kc=(kubectl --kubeconfig="$KUBECONFIG_PATH")
-    local http_args=() stream_args=() f
+    local http_args=() f
 
     for f in "$NGINX_CONF_DIR"/conf.d/http/*.conf; do
         [[ -e "$f" ]] && http_args+=(--from-file="$f")
-    done
-    for f in "$NGINX_CONF_DIR"/conf.d/stream/*.conf; do
-        [[ -e "$f" ]] && stream_args+=(--from-file="$f")
     done
 
     "${kc[@]}" create configmap nginx-conf \
@@ -29,17 +26,15 @@ kubectl_apply_nginx_config() {
         --dry-run=client -o yaml | "${kc[@]}" apply -f - || return 1
     "${kc[@]}" create configmap nginx-conf-http "${http_args[@]}" \
         --dry-run=client -o yaml | "${kc[@]}" apply -f - || return 1
-    "${kc[@]}" create configmap nginx-conf-stream "${stream_args[@]}" \
-        --dry-run=client -o yaml | "${kc[@]}" apply -f - || return 1
     "${kc[@]}" create secret generic nginx-htpasswd \
         --from-file=.htpasswd="$NGINX_CONF_DIR/.htpasswd" \
         --dry-run=client -o yaml | "${kc[@]}" apply -f - || return 1
 
     NGINX_CONFIG_HASH=$(cat "$NGINX_CONF_DIR/nginx.conf" "$NGINX_CONF_DIR/.htpasswd" \
-        "$NGINX_CONF_DIR"/conf.d/http/*.conf "$NGINX_CONF_DIR"/conf.d/stream/*.conf 2>/dev/null \
+        "$NGINX_CONF_DIR"/conf.d/http/*.conf 2>/dev/null \
         | sha256sum | cut -c1-16)
     export NGINX_CONFIG_HASH
-    echo "Applied nginx config (checksum ${NGINX_CONFIG_HASH}): ${#http_args[@]} http conf, ${#stream_args[@]} stream conf"
+    echo "Applied nginx config (checksum ${NGINX_CONFIG_HASH}): ${#http_args[@]} http conf"
 }
 
 # Applies the config, rolls the deployment if the config changed, and waits for
