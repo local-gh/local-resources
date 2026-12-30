@@ -8,10 +8,7 @@ metadata:
     service: db
   name: db
 spec:
-  # In-cluster callers use db.default.svc.cluster.local:5432. The database
-  # must not get its own public load balancer; use kubectl port-forward when
-  # an external client is needed.
-  type: ClusterIP
+  type: LoadBalancer
   ports:
     - name: "5432"
       port: 5432
