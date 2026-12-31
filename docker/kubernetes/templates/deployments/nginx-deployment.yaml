@@ -48,6 +48,9 @@ spec:
           - name: nginx-conf-http
             mountPath: /etc/nginx/conf.d/http
             readOnly: true
+          - name: nginx-conf-stream
+            mountPath: /etc/nginx/conf.d/stream
+            readOnly: true
       restartPolicy: Always
       volumes:
       - name: nginx-conf
@@ -56,6 +59,9 @@ spec:
       - name: nginx-conf-http
         configMap:
           name: nginx-conf-http
+      - name: nginx-conf-stream
+        configMap:
+          name: nginx-conf-stream
       - name: nginx-htpasswd
         secret:
           secretName: nginx-htpasswd
