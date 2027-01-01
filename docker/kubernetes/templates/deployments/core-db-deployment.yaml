@@ -147,9 +147,10 @@ spec:
               memory: {{ .Values.core.db.memoryRequest | default "512Mi" }}
             limits:
               memory: {{ .Values.core.db.memoryLimit | default "2Gi" }}
-          # Gives crash recovery after an unclean stop up to 5 minutes before
-          # liveness starts counting; the default 1s exec timeout was killing
-          # Postgres mid-recovery whenever the node was under pressure.
+          # Gives crash recovery after an unclean stop up to 10 minutes before
+          # liveness starts counting. On this cluster Postgres can spend several
+          # minutes syncing a large data directory; the old 5s exec timeout and
+          # short thresholds were killing it mid-recovery under node pressure.
           startupProbe:
             exec:
               command:
@@ -157,17 +158,17 @@ spec:
               - -c
               - 'pg_isready -U postgres -h localhost -p 5432'
             periodSeconds: 10
-            timeoutSeconds: 5
-            failureThreshold: 30
+            timeoutSeconds: 15
+            failureThreshold: 60
           readinessProbe:
             exec:
               command: 
               - /bin/sh
               - -c
               - 'pg_isready -U postgres -h localhost -p 5432'
-            periodSeconds: 10
-            timeoutSeconds: 5
-            failureThreshold: 3
+            periodSeconds: 15
+            timeoutSeconds: 15
+            failureThreshold: 4
             successThreshold: 1
           lifecycle:
             preStop:
@@ -183,9 +184,9 @@ spec:
               - /bin/sh
               - -c
               - 'pg_isready -U postgres -h localhost -p 5432'
-            periodSeconds: 10
-            timeoutSeconds: 5
-            failureThreshold: 6
+            periodSeconds: 15
+            timeoutSeconds: 15
+            failureThreshold: 8
           name: supabase-db
           ports:
             - containerPort: 5432
